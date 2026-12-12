@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 # reloj_cosmico.py - Ciclos mayas, resonancia 819 días y nahual actual
+# v2.1 (2026-12-12) - Integración del parche UTC + Kin completo (auditoría GLM)
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone, date
 import json
 import os
+
+# ========================= CONSTANTES =========================
 
 # Fecha base de referencia para el ciclo de 819 días
 # Ajustada al 21 de diciembre de 2012 (13.0.0.0.0) según el proyecto
 FECHA_BASE_MAYA = datetime(2012, 12, 21)
+
+# Ancla del Tzolkin (correlación declarada)
+ANCLA_TZOLKIN = date(2012, 12, 21)     # 13.0.0.0.0 = 4 Ajaw
+CORRELACION_TZOLKIN = "ancla 4 Ajaw = 13.0.0.0.0 = 2012-12-21 (UTC)"
 
 # Ruta al archivo de nahuales (asumiendo que está en el mismo directorio)
 NAHUALES_JSON = os.path.join(os.path.dirname(__file__), "nahuales_20_universalis.json")
@@ -24,6 +31,8 @@ try:
 except Exception as e:
     NAHUALES = []
     print(f"Error cargando nahuales: {e}")
+
+# ========================= CICLO 819 =========================
 
 def obtener_resonancia_819():
     """
@@ -57,34 +66,57 @@ def es_momento_ritual(margen_horas=12):
             return True
     return False
 
-def obtener_nahual_actual():
+# ========================= TZOLKIN (KIN COMPLETO) =========================
+
+def obtener_kin_actual(dt_utc=None):
     """
-    Calcula el nahual del día según el Tzolkin (260 días).
-    Retorna un diccionario con el nombre maya, azteca, significado y keywords.
-    Si no se pudo cargar la lista, retorna un nahual por defecto.
+    Kin completo (tono + nahual) en UTC.
+    Tono verificado contra dos anclas: 4 Ajaw (2012-12-21) y Kin 3 Ik' (2026-11-20).
+    Rechaza datetimes naive: son ambiguos.
     """
-    # Días desde una fecha base conocida (4 Ajaw). Por simplicidad, usamos el 21/12/2012 como 4 Ajaw.
-    # En Tzolkin, el ciclo es de 260 días. Cada día tiene un número (1-13) y un nahual (20).
-    # Vamos a calcular el índice del nahual (0-19).
-    fecha_base = datetime(2012, 12, 21)  # 13.0.0.0.0, 4 Ajaw
-    delta = datetime.now() - fecha_base
-    dias = delta.days
-    indice_nahual = (dias + 19) % 20
+    if dt_utc is None:
+        dt_utc = datetime.now(timezone.utc)
+    if dt_utc.tzinfo is None:
+        raise ValueError("obtener_kin_actual exige datetime consciente (UTC)")
+    
+    dias = (dt_utc.date() - ANCLA_TZOLKIN).days
+    indice_nahual = (dias + 19) % 20          # +19 alinea el índice 0 con Ajaw (19)
+    tono = ((dias + 3) % 13) + 1              # tono derivado del ancla 4 Ajaw
+    
     if NAHUALES and 0 <= indice_nahual < len(NAHUALES):
-        return NAHUALES[indice_nahual]
+        nahual = NAHUALES[indice_nahual]
     else:
-        # Nahual por defecto si falla la carga
-        return {
+        nahual = {
             "id": indice_nahual,
             "nombre_maya": "Desconocido",
             "nahual_azteca": "",
             "significado": "",
             "keywords": {"es": [], "en": [], "zh": []}
         }
+    
+    return {"tono": tono, "nahual": nahual}
 
-# Si se ejecuta directamente, muestra una prueba
+def obtener_nahual_actual(dt_utc=None):
+    """
+    Nahual del día en UTC (v2.1: firma con datetime opcional).
+    """
+    return obtener_kin_actual(dt_utc)["nahual"]
+
+# ========================= PRUEBA =========================
+
 if __name__ == "__main__":
     print(f"Resonancia 819: {obtener_resonancia_819():.4f}")
     print(f"Es momento ritual: {es_momento_ritual()}")
-    nahual = obtener_nahual_actual()
-    print(f"Nahual actual: {nahual['nombre_maya']} ({nahual['significado']})")
+    
+    kin = obtener_kin_actual()
+    print(f"Kin actual: {kin['tono']} {kin['nahual']['nombre_maya']} ({kin['nahual']['significado']})")
+    
+    # Sonda calendárica del 12-dic-2026
+    fecha_sonda = datetime(2026, 12, 12, 16, 0, 0, tzinfo=timezone.utc)
+    kin_sonda = obtener_kin_actual(fecha_sonda)
+    print(f"Sonda 12-dic-2026: Kin {kin_sonda['tono']} {kin_sonda['nahual']['nombre_maya']}")
+    
+    # Sonda 13-dic-2026
+    fecha_sonda2 = datetime(2026, 12, 13, 16, 0, 0, tzinfo=timezone.utc)
+    kin_sonda2 = obtener_kin_actual(fecha_sonda2)
+    print(f"Sonda 13-dic-2026: Kin {kin_sonda2['tono']} {kin_sonda2['nahual']['nombre_maya']}")
