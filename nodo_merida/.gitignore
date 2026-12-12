@@ -45,3 +45,10 @@ maya_oracle_last_date.txt
 cosmograma/*.mp3
 cosmograma/*.ogg
 cosmograma/*.wav
+
+# Stardust — secretos y datos
+scripts/nodos_yucatan.config.json
+data/*.csv
+_rescate_*/
+.env
+.env.lector

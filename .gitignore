@@ -40,3 +40,4 @@ __pycache__/
 # Archivos de PR temporales
 pr_body.md
 pr_diff.txt
+*.env
